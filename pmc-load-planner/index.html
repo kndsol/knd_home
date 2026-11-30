@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#020617" />
+  <title>PMC 3D 화물 적재 플래너</title>
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col pb-16 lg:pb-0">
+
+  <div id="toast-container" class="fixed top-3 right-3 left-3 sm:left-auto z-[70] flex flex-col items-end gap-2 pointer-events-none"></div>
+  <div id="modal-root"></div>
+
+  <!-- ===================== 헤더 / KPI ===================== -->
+  <header class="bg-slate-900/95 backdrop-blur-md shadow-lg border-b border-slate-800 sticky top-0 z-30 safe-top">
+    <div class="max-w-[1640px] mx-auto px-3 sm:px-4 py-2.5 flex flex-col 2xl:flex-row 2xl:items-center 2xl:justify-between gap-2.5">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="bg-blue-600/20 border border-blue-500/40 p-2 rounded-xl shrink-0">
+          <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <h1 id="header-title" class="text-sm sm:text-base font-bold tracking-tight truncate">PMC 3D 화물 적재 플래너</h1>
+            <span class="hidden sm:inline-flex px-2 py-0.5 text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-full">ULD LOAD CONTROL</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px] text-slate-400 min-w-0">
+            <span class="shrink-0">현재 계획:</span>
+            <span id="current-plan-name" class="font-medium text-slate-200 truncate">새 적재계획 (미저장)</span>
+            <span id="dirty-dot" class="hidden w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" title="저장되지 않은 변경"></span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btn-new-plan" class="btn-ghost" title="새 계획">새로</button>
+          <button type="button" id="btn-quick-save" class="btn-primary-sm" title="저장">저장</button>
+        </div>
+        <nav class="hidden lg:flex items-center gap-1 ml-2 bg-slate-950/70 border border-slate-800 rounded-xl p-1 shrink-0">
+          <button type="button" data-nav="view" class="desk-nav nav-on">시뮬레이터</button>
+          <button type="button" data-nav="store" class="desk-nav">데이터 저장소</button>
+        </nav>
+      </div>
+
+      <div class="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 xl:grid xl:grid-cols-5 xl:overflow-visible">
+        <div class="kpi-card"><div class="kpi-label">공간 적재율</div>
+          <div class="flex items-baseline gap-1.5"><span id="kpi-volume" class="text-base sm:text-lg font-bold text-emerald-400">0.0%</span><span id="kpi-volume-sub" class="text-[11px] text-slate-400 whitespace-nowrap">0 / 0 m³</span></div></div>
+        <div class="kpi-card"><div class="kpi-label">적재 / 전체</div>
+          <div class="flex items-baseline gap-1.5"><span id="kpi-placed" class="text-base sm:text-lg font-bold text-blue-400">0</span><span id="kpi-total-count" class="text-xs text-slate-400 whitespace-nowrap">/ 0 개</span><span id="kpi-unplaced-badge" class="ml-1 text-[10px] font-semibold px-1.5 py-0.5 bg-rose-500/15 text-rose-400 rounded whitespace-nowrap">제외 0</span></div></div>
+        <div class="kpi-card"><div class="kpi-label">총 적재 중량</div>
+          <div class="flex items-baseline gap-1.5"><span id="kpi-weight" class="text-base sm:text-lg font-bold text-amber-400">0</span><span id="kpi-max-weight" class="text-xs text-slate-400 whitespace-nowrap">/ 0 kg</span></div></div>
+        <div class="kpi-card min-w-[240px] xl:col-span-2">
+          <div class="flex items-center justify-between gap-2"><span class="kpi-label">무게 중심 (CG / 중심 편차)</span><span id="kpi-cg-status" class="badge-good">균형 양호</span></div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span id="kpi-cg-coord" class="text-xs sm:text-sm font-mono font-bold text-cyan-400 whitespace-nowrap">X 0, Y 0, Z 0 cm</span>
+            <span id="kpi-cg-offset" class="text-[11px] font-mono text-slate-400 whitespace-nowrap">ΔX 0.0% ΔY 0.0%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== 메인 ===================== -->
+  <main class="flex-1 max-w-[1640px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- (A) 화물 설정 -->
+    <aside data-tab="cargo" class="tab-pane lg:col-span-4 xl:col-span-3 flex flex-col gap-3.5">
+      <section class="card">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="card-title"><span class="dot bg-blue-500"></span>ULD 팔레트 규격 및 하중</h2>
+          <span class="chip">cm / kg</span>
+        </div>
+        <label class="field-label">규격 프리셋</label>
+        <select id="pmc-preset" class="input mb-2.5"></select>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="field-label">가로 (W)</label><input type="number" inputmode="numeric" id="pmc-w" value="300" min="50" max="1000" class="input" /></div>
+          <div><label class="field-label">세로 (D)</label><input type="number" inputmode="numeric" id="pmc-d" value="230" min="50" max="1000" class="input" /></div>
+          <div><label class="field-label">최대 높이 (H)</label><input type="number" inputmode="numeric" id="pmc-h" value="160" min="50" max="500" class="input" /></div>
+          <div><label class="field-label">허용 중량 (kg)</label><input type="number" inputmode="numeric" id="pmc-weight" value="4500" min="100" max="20000" class="input" /></div>
+        </div>
+        <label class="field-label mt-2.5">적재 전략</label>
+        <select id="pack-strategy" class="input"></select>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title mb-3"><span class="dot bg-emerald-400"></span>신규 화물 추가</h2>
+        <form id="add-cargo-form" class="space-y-2.5">
+          <div class="grid grid-cols-12 gap-2">
+            <div class="col-span-9"><label class="field-label">품목명</label><input type="text" id="cargo-name" placeholder="예: 정밀 전자부품" class="input" /></div>
+            <div class="col-span-3"><label class="field-label">색상</label><input type="color" id="cargo-color" value="#8b5cf6" class="w-full h-[36px] p-0.5 bg-slate-950 border border-slate-700 rounded-lg cursor-pointer" /></div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="field-label">W (cm)</label><input type="number" inputmode="numeric" id="cargo-w" value="80" min="5" max="1000" required class="input" /></div>
+            <div><label class="field-label">D (cm)</label><input type="number" inputmode="numeric" id="cargo-d" value="60" min="5" max="1000" required class="input" /></div>
+            <div><label class="field-label">H (cm)</label><input type="number" inputmode="numeric" id="cargo-h" value="50" min="5" max="500" required class="input" /></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="field-label">개당 중량 (kg)</label><input type="number" inputmode="decimal" id="cargo-weight" value="45" min="0.1" step="0.1" max="5000" required class="input" /></div>
+            <div><label class="field-label">수량 (개)</label><input type="number" inputmode="numeric" id="cargo-count" value="4" min="1" max="500" required class="input" /></div>
+          </div>
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none pt-1">
+            <input type="checkbox" id="cargo-upright" class="w-4 h-4 accent-blue-500" />
+            <span class="text-xs font-medium text-slate-300">상하 방향 고정 (This Side Up · 2방향)</span>
+          </label>
+          <button type="submit" class="btn-secondary w-full">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            화물 목록에 추가
+          </button>
+        </form>
+      </section>
+
+      <section class="card flex-1 flex flex-col min-h-[260px]">
+        <div class="flex items-center justify-between mb-2.5 gap-2">
+          <h2 class="card-title"><span class="dot bg-amber-400"></span>등록 화물 (<span id="cargo-type-count">0</span>종)</h2>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btn-load-template" class="btn-xs">템플릿</button>
+            <button type="button" id="btn-reset-samples" class="btn-xs">샘플</button>
+            <button type="button" id="btn-clear-all" class="btn-xs-danger">초기화</button>
+          </div>
+        </div>
+        <div id="cargo-list-container" class="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[340px]"></div>
+        <div class="pt-3 mt-3 border-t border-slate-800">
+          <button type="button" id="btn-run-pack" class="btn-primary w-full">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            최적 적재 계산 및 3D 시뮬레이션
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- (B) 3D + 결과 -->
+    <section id="sim-right" class="lg:col-span-8 xl:col-span-9 flex flex-col gap-3.5">
+      <div data-tab="view" class="tab-pane card !p-0 overflow-hidden flex flex-col relative">
+        <div class="px-3 sm:px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button type="button" data-cam="iso" class="cam-btn cam-on">등각</button>
+            <button type="button" data-cam="front" class="cam-btn">정면</button>
+            <button type="button" data-cam="side" class="cam-btn">측면</button>
+            <button type="button" data-cam="top" class="cam-btn">평면</button>
+            <button type="button" id="btn-snapshot" class="cam-btn" title="현재 화면 PNG 저장">캡처</button>
+          </div>
+          <div class="flex items-center gap-3 text-xs text-slate-300">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none"><input type="checkbox" id="toggle-wireframe" checked class="w-3.5 h-3.5 accent-blue-500" />한계선</label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none"><input type="checkbox" id="toggle-transparent" class="w-3.5 h-3.5 accent-blue-500" />반투명</label>
+          </div>
+        </div>
+
+        <div id="canvas-wrapper" class="relative w-full h-[58vh] min-h-[340px] sm:h-[520px] lg:h-[560px] bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 select-none overflow-hidden">
+          <div id="three-container" class="w-full h-full touch-none"></div>
+
+          <div id="hover-tooltip" class="hidden fixed z-40 pointer-events-none bg-slate-900/95 border border-blue-500/50 rounded-xl px-3 py-2 shadow-xl text-xs">
+            <div class="font-bold text-blue-400" id="tt-title"></div>
+            <div class="text-[11px] font-mono text-slate-300 mt-0.5" id="tt-dims"></div>
+            <div class="text-[11px] font-mono text-slate-400" id="tt-coord"></div>
+          </div>
+
+          <div id="inspector-card" class="hidden lg:block absolute bottom-3 left-3 right-3 lg:left-auto lg:bottom-auto lg:top-3 lg:w-64 bg-slate-900/92 backdrop-blur-md border border-slate-700/90 rounded-xl shadow-xl p-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2 gap-2">
+              <span class="text-xs font-bold flex items-center gap-1.5 min-w-0">
+                <span id="insp-color-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600 shrink-0"></span>
+                <span id="insp-title" class="truncate">화물 상세 정보</span>
+              </span>
+              <span class="flex items-center gap-1.5 shrink-0">
+                <span id="insp-order" class="text-[11px] font-bold px-1.5 py-0.5 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded"># -</span>
+                <button type="button" id="insp-close" class="lg:hidden text-slate-400 px-1 text-sm">✕</button>
+              </span>
+            </div>
+            <div id="insp-body" class="space-y-1.5 text-xs text-slate-300"></div>
+          </div>
+
+          <div class="absolute top-3 left-3 bg-slate-900/85 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-300 pointer-events-none hidden sm:block">
+            <div class="flex items-center gap-3">
+              <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-red-500 inline-block"></span>X: W</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-blue-500 inline-block"></span>Y: D</span>
+              <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-emerald-500 inline-block"></span>Z: H</span>
+            </div>
+            <div class="flex items-center gap-1.5 mt-1 text-cyan-400"><span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>무게중심(CG) 투영점</div>
+          </div>
+        </div>
+
+        <div class="px-3 sm:px-4 py-3 bg-slate-950 border-t border-slate-800 flex items-center gap-3">
+          <button type="button" id="btn-play-pause" class="btn-primary-sm shrink-0">
+            <svg id="icon-play" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+            <svg id="icon-pause" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 20 20"><path d="M5.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75A.75.75 0 007.25 3h-1.5zM12.75 3a.75.75 0 00-.75.75v12.5c0 .414.336.75.75.75h1.5a.75.75 0 00.75-.75V3.75a.75.75 0 00-.75-.75h-1.5z"/></svg>
+            <span id="play-btn-text">순서 재생</span>
+          </button>
+          <input type="range" id="step-slider" min="0" max="0" value="0" class="flex-1 h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-blue-500" />
+          <span id="step-label" class="text-xs font-mono font-bold text-blue-400 shrink-0 min-w-[56px] text-right">0 / 0</span>
+        </div>
+      </div>
+
+      <div data-tab="result" class="tab-pane card !p-0 overflow-hidden">
+        <div class="px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-sm font-bold">적재 상세 내역</span>
+            <span id="badge-placed-summary" class="badge-good">적재 0개</span>
+            <span id="badge-unplaced-summary" class="badge-danger">미적재 0개</span>
+            <span id="badge-strategy" class="chip">전략 -</span>
+          </div>
+          <button type="button" id="btn-export-csv" class="btn-xs-ok">CSV 내보내기</button>
+        </div>
+        <div class="border-t border-slate-800 p-3 sm:p-4 space-y-4">
+          <div id="unplaced-box" class="hidden bg-rose-950/40 border border-rose-800/60 rounded-xl p-3">
+            <div class="text-xs font-bold text-rose-300 mb-1.5">공간 또는 허용 중량 초과로 제외된 화물</div>
+            <div id="unplaced-tags" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-slate-400 mb-1.5">품목별 요약</div>
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-slate-950 text-slate-400"><tr>
+                  <th class="th">품목</th><th class="th text-right">요청</th><th class="th text-right">적재</th><th class="th text-right">미적재</th><th class="th text-right">적재 중량</th>
+                </tr></thead>
+                <tbody id="type-summary-body" class="divide-y divide-slate-800/80"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-xs font-semibold text-slate-400 mb-1.5">적재 순서 및 좌표 <span class="text-slate-500 font-normal">(행 선택 시 3D 강조)</span></div>
+            <div class="overflow-x-auto max-h-80 overflow-y-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left text-xs whitespace-nowrap">
+                <thead class="bg-slate-950 text-slate-400 sticky top-0"><tr>
+                  <th class="th">순서</th><th class="th">품목명</th><th class="th">적재 규격</th><th class="th">원본</th><th class="th">좌표 (X,Y,Z)</th><th class="th text-right">kg</th>
+                </tr></thead>
+                <tbody id="placed-table-body" class="divide-y divide-slate-800/80"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- (C) 데이터 저장소 (디렉토리 탐색기) -->
+    <section data-tab="store" class="tab-pane hidden lg:col-span-12">
+      <div class="card">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="card-title"><span class="dot bg-violet-400"></span>데이터 저장소</h2>
+            <p id="st-mirror-status" class="text-[11px] text-slate-400 mt-0.5"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="st-mkdir" class="btn-xs">+ 새 폴더</button>
+            <button type="button" id="st-save-plan" class="btn-xs-ok">현재 계획 저장</button>
+            <button type="button" id="st-save-template" class="btn-xs">화물목록 템플릿 저장</button>
+            <button type="button" id="st-import" class="btn-xs">JSON 가져오기</button>
+            <button type="button" id="st-backup" class="btn-xs">전체 백업</button>
+            <button type="button" id="st-restore" class="btn-xs">백업 복원</button>
+            <button type="button" id="st-mirror" class="btn-xs">로컬 폴더 연결</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <!-- 폴더 트리 (데스크톱) -->
+          <div class="hidden lg:block lg:col-span-3 bg-slate-950/70 border border-slate-800 rounded-xl p-2 max-h-[620px] overflow-y-auto">
+            <div class="text-[11px] font-semibold text-slate-500 px-2 py-1">폴더 트리</div>
+            <div id="st-tree" class="text-xs"></div>
+          </div>
+
+          <!-- 파일 목록 -->
+          <div class="lg:col-span-5 bg-slate-950/70 border border-slate-800 rounded-xl flex flex-col min-h-[360px]">
+            <div class="px-3 py-2 border-b border-slate-800 flex items-center gap-2">
+              <button type="button" id="st-up" class="btn-xs !px-2" title="상위 폴더">↑</button>
+              <div id="st-breadcrumb" class="flex items-center gap-1 text-xs overflow-x-auto no-scrollbar whitespace-nowrap flex-1"></div>
+            </div>
+            <div class="px-3 py-2 border-b border-slate-800">
+              <input type="search" id="st-search" placeholder="이 폴더 및 하위에서 검색 (이름 · 편명 · 메모)" class="input !py-1.5 text-xs" />
+            </div>
+            <div id="st-list" class="flex-1 overflow-y-auto divide-y divide-slate-800/70 max-h-[520px]"></div>
+            <div id="st-footer" class="px-3 py-2 border-t border-slate-800 text-[11px] text-slate-500"></div>
+          </div>
+
+          <!-- 상세 미리보기 (데스크톱) -->
+          <div id="st-preview" class="hidden lg:block lg:col-span-4 bg-slate-950/70 border border-slate-800 rounded-xl p-3 max-h-[620px] overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 모바일 하단 탭 -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/97 backdrop-blur border-t border-slate-800 grid grid-cols-4 safe-bottom">
+    <button type="button" data-nav="cargo" class="mob-nav">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>화물</button>
+    <button type="button" data-nav="view" class="mob-nav nav-on">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>3D 뷰</button>
+    <button type="button" data-nav="result" class="mob-nav">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-6m4 6V7m4 10v-3M4 21h16"/></svg>결과</button>
+    <button type="button" data-nav="store" class="mob-nav">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>저장소</button>
+  </nav>
+
+  <!-- 라이브러리 (오프라인 번들) -->
+  <script src="js/vendor/three.min.js"></script>
+  <script src="js/vendor/OrbitControls.js"></script>
+  <!-- 기준 데이터 -->
+  <script src="data/uld-presets.js"></script>
+  <script src="data/sample-cargo.js"></script>
+  <!-- 코어 -->
+  <script src="js/core/packing.js"></script>
+  <script src="js/core/storage.js"></script>
+  <script src="js/core/platform.js"></script>
+  <!-- UI -->
+  <script src="js/ui/components.js"></script>
+  <script src="js/ui/scene3d.js"></script>
+  <script src="js/ui/explorer.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Inter', 'Noto Sans KR', 'Noto Sans CJK KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #0f172a; border-radius: 9999px; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  canvas { display: block; outline: none; }
+  input[type=number]::-webkit-inner-spin-button { opacity: .4; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+}
+
+@layer components {
+  .card { @apply bg-slate-900 rounded-2xl shadow-md border border-slate-800 p-4; }
+  .card-title { @apply text-sm font-bold text-slate-100 flex items-center gap-1.5; }
+  .dot { @apply w-2 h-2 rounded-full inline-block; }
+  .chip { @apply text-[11px] font-medium px-2 py-0.5 bg-slate-800 text-slate-300 border border-slate-700 rounded-md whitespace-nowrap; }
+  .field-label { @apply block text-xs font-medium text-slate-400 mb-1; }
+  .input { @apply w-full px-2.5 py-2 text-sm bg-slate-950 text-slate-100 placeholder-slate-600 border border-slate-700 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500; }
+  .kpi-card { @apply bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-1.5 shrink-0 min-w-[130px]; }
+  .kpi-label { @apply text-[11px] text-slate-400 font-medium whitespace-nowrap; }
+  .badge-good { @apply text-[10px] font-semibold px-1.5 py-0.5 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded whitespace-nowrap; }
+  .badge-warn { @apply text-[10px] font-semibold px-1.5 py-0.5 bg-amber-500/15 text-amber-400 border border-amber-500/30 rounded whitespace-nowrap; }
+  .badge-danger { @apply text-[10px] font-semibold px-1.5 py-0.5 bg-rose-500/15 text-rose-400 border border-rose-500/30 rounded whitespace-nowrap; }
+  .btn-primary { @apply py-2.5 px-4 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-lg shadow-blue-600/25 transition flex items-center justify-center gap-2; }
+  .btn-primary-sm { @apply px-3 py-1.5 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5; }
+  .btn-danger-sm { @apply px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-lg transition; }
+  .btn-secondary { @apply py-2 px-3 bg-slate-800 hover:bg-slate-700 active:bg-slate-950 text-slate-100 border border-slate-700 text-xs font-semibold rounded-xl transition flex items-center justify-center gap-1.5; }
+  .btn-ghost { @apply px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium rounded-lg transition; }
+  .btn-xs { @apply text-[11px] font-medium px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition whitespace-nowrap; }
+  .btn-xs-ok { @apply text-[11px] font-semibold px-2 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 rounded-lg transition whitespace-nowrap; }
+  .btn-xs-danger { @apply text-[11px] font-medium px-2 py-1 bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/60 rounded-lg transition whitespace-nowrap; }
+  .cam-btn { @apply px-2.5 py-1 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition whitespace-nowrap; }
+  .cam-on { @apply bg-blue-600 text-white border-blue-500 hover:bg-blue-600; }
+  .desk-nav { @apply px-3 py-1.5 text-xs font-semibold text-slate-400 rounded-lg transition hover:text-slate-200; }
+  .desk-nav.nav-on { @apply bg-blue-600 text-white; }
+  .mob-nav { @apply flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-slate-500; }
+  .mob-nav.nav-on { @apply text-blue-400; }
+  .th { @apply py-2 px-3 font-semibold; }
+  .td { @apply py-2 px-3; }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+  .safe-top { padding-top: env(safe-area-inset-top); }
+  .bg-slate-900\/92 { background-color: rgb(15 23 42 / 0.92); }
+  .bg-slate-900\/97 { background-color: rgb(15 23 42 / 0.97); }
+}

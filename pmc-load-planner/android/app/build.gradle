@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 웹앱 소스(상위 디렉토리의 index.html / css / js / data)를 빌드 시 assets/www 로 복사
+def webRoot = file("$rootDir/..")
+def webOut = layout.buildDirectory.dir("generated/webassets")
+tasks.register('syncWebAssets', Sync) {
+    from(webRoot) {
+        include 'index.html', 'css/**', 'js/**', 'data/**'
+    }
+    into webOut.map { it.dir('www') }
+}
+
+android {
+    namespace 'com.kndsol.pmcplanner'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.kndsol.pmcplanner'
+        minSdk 26
+        targetSdk 35
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+        versionName System.getenv('VERSION_NAME') ?: '1.0.0'
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('KEYSTORE_FILE')
+            if (ks && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS')
+                keyPassword System.getenv('KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            def ks = System.getenv('KEYSTORE_FILE')
+            signingConfig (ks && file(ks).exists()) ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    sourceSets {
+        main.assets.srcDirs += webOut
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild') { dependsOn 'syncWebAssets' }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
