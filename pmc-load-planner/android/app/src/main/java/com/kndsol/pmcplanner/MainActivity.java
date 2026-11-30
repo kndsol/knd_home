@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.FrameLayout;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -38,17 +39,24 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // WebView 는 자체 padding 을 무시하므로 컨테이너(FrameLayout)에 시스템 바 여백 적용
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#020617"));
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#020617"));
-        setContentView(webView);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
 
-        // targetSdk 35 edge-to-edge 대응: 시스템 바 영역만큼 패딩
+        // Android 15(targetSdk 35) edge-to-edge 강제 대응: 상태바·내비게이션바·키보드 영역만큼 여백
         if (android.os.Build.VERSION.SDK_INT >= 30) {
-            webView.setOnApplyWindowInsetsListener((v, insets) -> {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(
+                        WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsets.CONSUMED;
             });
+            root.requestApplyInsets();
         }
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
